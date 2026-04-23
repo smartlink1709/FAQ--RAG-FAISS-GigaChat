@@ -1,4 +1,4 @@
-## FAQ-ассистент с RAG (FAISS) и OpenAI
+## FAQ-ассистент с RAG (FAISS) и GigaChat
 
 Пример проекта FAQ-ассистента для сайта: данные FAQ → RAG через FAISS → backend на FastAPI → виджет чата на фронтенде.
 
@@ -7,7 +7,7 @@
 ### Структура проекта
 
 - `backend/`
-  - `app.py` — FastAPI-сервер, эндпоинт `/chat`, интеграция с OpenAI и поиск по FAISS.
+  - `app.py` — FastAPI-сервер, эндпоинт `/chat`, интеграция с GigaChat и поиск по FAISS.
   - `build_index.py` — скрипт построения RAG-индекса из FAQ-данных.
   - `rag_index.py` — функции загрузки индекса и поиска похожих ответов.
 - `data/`
@@ -23,7 +23,14 @@
 2. В корне проекта создайте файл `.env`:
 
 ```env
-OPENAI_API_KEY=ваш_ключ_openai
+GIGACHAT_API_KEY=ваш_ключ_gigachat
+# опционально:
+# GIGACHAT_BASE_URL=https://gigachat.devices.sberbank.ru/api/v1
+# GIGACHAT_AUTH_URL=https://ngw.devices.sberbank.ru:9443/api/v2/oauth
+# GIGACHAT_SCOPE=GIGACHAT_API_PERS
+# GIGACHAT_VERIFY_SSL=false
+# GIGACHAT_CHAT_MODEL=GigaChat-2
+# GIGACHAT_EMBEDDING_MODEL=Embeddings
 ```
 
 3. Установите зависимости:
@@ -43,7 +50,7 @@ python -m backend.build_index
 ```
 
 Скрипт:
-- посчитает эмбеддинги для текстов `вопрос + ответ` через OpenAI (`text-embedding-3-small`);
+- посчитает эмбеддинги для текстов `вопрос + ответ` через GigaChat;
 - создаст FAISS-индекс `faiss_index.bin`;
 - сохранит метаданные вопросов/ответов в `faqs_metadata.npy`.
 
@@ -75,7 +82,7 @@ uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
 
 1. **Данные FAQ** (`data/faqs.json`) → скрипт `backend/build_index.py` создаёт эмбеддинги и FAISS-индекс.
 2. **Запрос пользователя** → backend (`/chat`) получает текст, считает эмбеддинг, ищет ближайшие FAQ в FAISS.
-3. **RAG**: найденные FAQ передаются в `system + user` промпт для `gpt-4.1-mini` через OpenAI.
+3. **RAG**: найденные FAQ передаются в `system + user` промпт для модели GigaChat.
 4. Модель генерирует короткий ответ на русском, используя контекст FAQ, и возвращает его во фронтенд-виджет.
 
 

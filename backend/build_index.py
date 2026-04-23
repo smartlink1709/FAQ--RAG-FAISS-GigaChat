@@ -1,21 +1,19 @@
 import os
 from typing import List
+import tempfile
+import shutil
 
 import faiss
 import numpy as np
 from dotenv import load_dotenv
-from openai import OpenAI
 
+from config import EMBEDDING_MODEL
+from gigachat_client import create_gigachat_client
 from .rag_index import load_faq_data
 
 
 load_dotenv()
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-if not OPENAI_API_KEY:
-    raise RuntimeError("OPENAI_API_KEY is not set. Please set it in your environment or in a .env file.")
-
-client = OpenAI(api_key=OPENAI_API_KEY)
+client = create_gigachat_client()
 
 BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -24,12 +22,18 @@ INDEX_PATH = os.path.join(DATA_DIR, "faiss_index.bin")
 META_PATH = os.path.join(DATA_DIR, "faqs_metadata.npy")
 
 
+def _write_faiss_index(index: faiss.IndexFlatL2, target_path: str) -> None:
+    # Fallback для Windows и Unicode-путей: запись во временный ASCII-путь и копирование.
+    if os.name == "nt":
+        temp_path = os.path.join(tempfile.gettempdir(), "pcef9_faiss_index.bin")
+        faiss.write_index(index, temp_path)
+        shutil.copyfile(temp_path, target_path)
+        return
+    faiss.write_index(index, target_path)
+
+
 def embed_texts(texts: List[str]) -> np.ndarray:
-    response = client.embeddings.create(
-        model="text-embedding-3-small",
-        input=texts,
-    )
-    vectors = [d.embedding for d in response.data]
+    vectors = client.embeddings(texts=texts, model=EMBEDDING_MODEL)
     return np.array(vectors, dtype="float32")
 
 
@@ -100,7 +104,7 @@ def main():
     index.add(embeddings)
 
     os.makedirs(os.path.dirname(INDEX_PATH), exist_ok=True)
-    faiss.write_index(index, INDEX_PATH)
+    _write_faiss_index(index, INDEX_PATH)
 
     # Save metadata (questions + answers + optional source)
     meta = np.array(

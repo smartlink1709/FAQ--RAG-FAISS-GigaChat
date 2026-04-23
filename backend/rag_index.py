@@ -1,9 +1,20 @@
 import json
 import os
 from typing import List, Tuple, Any
+import tempfile
+import shutil
 
 import faiss
 import numpy as np
+
+
+def _read_faiss_index(path: str) -> faiss.IndexFlatL2:
+    # Fallback для Windows и Unicode-путей: читаем через временный ASCII-путь.
+    if os.name == "nt":
+        temp_path = os.path.join(tempfile.gettempdir(), "pcef9_faiss_index_read.bin")
+        shutil.copyfile(path, temp_path)
+        return faiss.read_index(temp_path)
+    return faiss.read_index(path)
 
 
 def load_index(index_path: str, meta_path: str) -> Tuple[faiss.IndexFlatL2, np.ndarray]:
@@ -13,7 +24,7 @@ def load_index(index_path: str, meta_path: str) -> Tuple[faiss.IndexFlatL2, np.n
             "Run `python backend/build_index.py` first to build the RAG index."
         )
 
-    index = faiss.read_index(index_path)
+    index = _read_faiss_index(index_path)
     metadata = np.load(meta_path, allow_pickle=True)
     return index, metadata
 
